@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Mario Tic-Tac-Toe</title>
+    <!-- Tailwind CSS para el diseño responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Retro NES oficial -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Iconos Phosphor (para controles de música y juego) -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        .font-retro {
+            font-family: 'Press Start 2P', monospace;
+            image-rendering: pixelated;
+        }
+        
+        .pixel-borders {
+            box-shadow: 
+              0 -4px 0 -2px #000, 0 4px 0 -2px #000,
+              -4px 0 0 -2px #000, 4px 0 0 -2px #000,
+              inset 0 0 0 2px #fc9838, inset 0 0 0 4px #000;
+        }
+
+        .custom-shadow {
+            box-shadow: 4px 4px 0px 0px #000;
+        }
+
+        /* Animación para el signo de interrogación flotando */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        .animate-float {
+            animation: float 2s ease-in-out infinite;
+        }
+
+        /* Estilo para los bloques de ladrillo del suelo */
+        .brick-texture {
+            background-color: #e45c10;
+            background-image: 
+                linear-gradient(90deg, #000 2px, transparent 2px),
+                linear-gradient(0deg, #000 2px, transparent 2px);
+            background-size: 32px 16px;
+        }
+        
+        /* Animación suave para la entrada de modales */
+        .fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#5c94fc] text-white flex flex-col items-center justify-between font-mono relative overflow-hidden select-none pb-12">
+
+    <!-- Nubes pixeladas flotando en el fondo -->
+    <div class="absolute top-10 left-5 sm:left-12 opacity-30 pointer-events-none select-none z-0">
+        <svg width="120" height="60" viewBox="0 0 120 60" fill="#ffffff">
+            <path d="M 40,10 H 80 V 20 H 100 V 40 H 120 V 60 H 0 V 40 H 20 V 20 H 40 Z" />
+        </svg>
+    </div>
+    <div class="absolute top-24 right-5 sm:right-16 opacity-30 pointer-events-none select-none z-0">
+        <svg width="80" height="40" viewBox="0 0 80 40" fill="#ffffff">
+            <path d="M 20,10 H 60 V 20 H 70 V 30 H 80 V 40 H 0 V 30 H 10 V 20 H 20 Z" />
+        </svg>
+    </div>
+
+    <!-- CABECERA: Título y Opciones -->
+    <header class="w-full max-w-4xl px-4 py-6 z-10 flex flex-col items-center gap-4">
+        <div class="flex w-full items-center justify-between">
+            <!-- Botón de Silenciador NES -->
+            <button id="btn-mute" class="p-2.5 bg-[#e41a1a] border-4 border-black text-white hover:bg-[#b01313] custom-shadow transition-all font-retro text-[10px]">
+                <i id="mute-icon" class="ph ph-speaker-high text-lg"></i>
+            </button>
+
+            <!-- Dificultad -->
+            <div class="flex gap-1.5 font-retro text-[9px] bg-black/40 p-1.5 border-2 border-black rounded-none">
+                <button id="diff-easy" class="px-2 py-1 transition-all text-[#fcd8a8]">FÁCIL</button>
+                <button id="diff-medium" class="px-2 py-1 transition-all text-[#fcd8a8] bg-[#fc9838] text-black font-bold">NORMAL</button>
+                <button id="diff-hard" class="px-2 py-1 transition-all text-[#fcd8a8]">HARD</button>
+            </div>
+        </div>
+
+        <!-- Logotipo clásico del juego -->
+        <div class="text-center mt-2 flex flex-col items-center">
+            <h1 class="font-retro text-2xl sm:text-4xl text-[#ffc107] drop-shadow-[4px_4px_0px_#000000] tracking-wider uppercase mb-1">
+                SUPER GATO
+            </h1>
+            <span class="font-retro text-[8px] sm:text-[10px] text-[#fcd8a8] tracking-widest bg-black/60 px-4 py-1.5 border-2 border-black">
+                MARIO (TÚ) vs GEMINI (IA)
+            </span>
+        </div>
+    </header>
+
+    <!-- MARCADOR DE PUNTAJES -->
+    <section class="w-full max-w-lg px-4 grid grid-cols-3 gap-3 text-center font-retro text-[9px] sm:text-[10px] z-10 mb-2">
+        <!-- Jugador Mario -->
+        <div class="bg-[#fc9838] border-4 border-black p-2 text-black flex flex-col gap-1.5 custom-shadow">
+            <span class="flex items-center justify-center gap-1 font-bold">
+                <i class="ph ph-user text-sm"></i> MARIO
+            </span>
+            <strong id="score-player" class="text-base sm:text-lg">0</strong>
+        </div>
+        <!-- Empates -->
+        <div class="bg-white border-4 border-black p-2 text-black flex flex-col gap-1.5 custom-shadow">
+            <span class="font-bold">DRAWS</span>
+            <strong id="score-draws" class="text-base sm:text-lg">0</strong>
+        </div>
+        <!-- Gemini IA -->
+        <div class="bg-[#e41a1a] border-4 border-black p-2 text-white flex flex-col gap-1.5 custom-shadow">
+            <span class="flex items-center justify-center gap-1 font-bold">
+                <i class="ph ph-cpu text-sm"></i> GEMINI
+            </span>
+            <strong id="score-ai" class="text-base sm:text-lg">0</strong>
+        </div>
+    </section>
+
+    <!-- MONITOR DE TURNOS / MENSAJES -->
+    <div id="status-display" class="z-10 font-retro text-[8px] sm:text-[10px] text-center my-1 bg-black/60 px-6 py-2 border-2 border-black max-w-sm tracking-wide">
+        TU TURNO (MARIO CHAMPIGNON)
+    </div>
+
+    <!-- TABLERO DE GATO (3X3) -->
+    <main class="z-10 w-full max-w-[340px] px-4 my-2">
+        <div class="grid grid-cols-3 gap-3 bg-[#fc9838] p-4 border-[6px] border-black custom-shadow relative">
+            <!-- 9 Celdas interactivas -->
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="0"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="1"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="2"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="3"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="4"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="5"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="6"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="7"></button>
+            <button class="cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95" data-index="8"></button>
+        </div>
+    </main>
+
+    <!-- PANEL DE CONTROL INFERIOR -->
+    <footer class="z-10 w-full max-w-sm px-4 flex flex-col gap-3 items-center">
+        <div class="flex gap-2 w-full justify-center">
+            <!-- Botón reiniciar ronda -->
+            <button id="btn-reset" class="flex-1 bg-[#20c020] hover:bg-[#1a9c1a] border-4 border-black text-white font-retro text-[8px] py-3.5 flex items-center justify-center gap-1.5 custom-shadow transition-all active:scale-95">
+                <i class="ph ph-arrow-counter-clockwise font-bold"></i> REINICIAR
+            </button>
+            <!-- Botón reiniciar récord general -->
+            <button id="btn-reset-score" class="bg-[#e41a1a] hover:bg-[#b01313] border-4 border-black text-white font-retro text-[8px] px-4 py-3.5 flex items-center justify-center gap-1.5 custom-shadow transition-all active:scale-95">
+                RESETEAR SCORE
+            </button>
+        </div>
+
+        <p class="font-retro text-[6px] sm:text-[7px] text-[#2c1d11] tracking-widest uppercase mt-4 text-center">
+            © 1985 NINTENDO • HECHO EN HTML CON AMOR
+        </p>
+    </footer>
+
+    <!-- MODAL DE FINAL DE PARTIDA -->
+    <div id="end-modal" class="hidden fixed inset-0 z-40 bg-black/80 flex flex-col items-center justify-center p-6 font-retro">
+        <div class="bg-[#fc9838] border-[8px] border-black p-8 text-black text-center max-w-md w-full custom-shadow relative fade-in">
+            <!-- Esquinas decorativas de 8 bits -->
+            <div class="absolute -top-3 -left-3 w-6 h-6 bg-black"></div>
+            <div class="absolute -top-3 -right-3 w-6 h-6 bg-black"></div>
+            <div class="absolute -bottom-3 -left-3 w-6 h-6 bg-black"></div>
+            <div class="absolute -bottom-3 -right-3 w-6 h-6 bg-black"></div>
+
+            <h2 id="modal-title" class="text-base sm:text-lg text-white drop-shadow-[3px_3px_0px_#000] uppercase mb-4 tracking-wider">
+                ¡VICTORIA!
+            </h2>
+
+            <!-- Ficha ganadora -->
+            <div class="w-24 h-24 mx-auto mb-4 bg-[#79443b] border-4 border-black p-2 flex items-center justify-center">
+                <div id="modal-icon-container" class="w-full h-full"></div>
+            </div>
+
+            <p id="modal-text" class="text-[8px] sm:text-[9px] text-black leading-relaxed tracking-wide uppercase mb-6">
+                ¡Súper Mario ha ganado el castillo! Tu récord ha mejorado.
+            </p>
+
+            <button id="btn-modal-close" class="w-full bg-[#5c94fc] hover:bg-[#407be6] text-white border-4 border-black font-retro text-[9px] py-4 uppercase tracking-widest custom-shadow transition-all active:scale-95">
+                🎮 JUGAR DE NUEVO
+            </button>
+        </div>
+    </div>
+
+    <!-- Escena física del suelo de ladrillos -->
+    <div class="absolute bottom-0 left-0 right-0 h-10 brick-texture border-t-8 border-black z-0 pointer-events-none"></div>
+
+    <script>
+        // ELEMENTOS DOM
+        const cells = document.querySelectorAll('.cell');
+        const statusDisplay = document.getElementById('status-display');
+        const scorePlayer = document.getElementById('score-player');
+        const scoreDraws = document.getElementById('score-draws');
+        const scoreAi = document.getElementById('score-ai');
+        const btnMute = document.getElementById('btn-mute');
+        const muteIcon = document.getElementById('mute-icon');
+        const btnReset = document.getElementById('btn-reset');
+        const btnResetScore = document.getElementById('btn-reset-score');
+        const endModal = document.getElementById('end-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalIconContainer = document.getElementById('modal-icon-container');
+        const modalText = document.getElementById('modal-text');
+        const btnModalClose = document.getElementById('btn-modal-close');
+        
+        // DIFICULTADES
+        const diffEasy = document.getElementById('diff-easy');
+        const diffMedium = document.getElementById('diff-medium');
+        const diffHard = document.getElementById('diff-hard');
+
+        // RECURSOS GRÁFICOS (SVG EN 8-BITS)
+        const MUSHROOM_SVG = `
+            <svg viewBox="0 0 100 100" class="w-full h-full p-1 drop-shadow-[0_4px_0px_rgba(0,0,0,0.4)]">
+                <path d="M 30,10 H 70 V 20 H 80 V 30 H 90 V 60 H 80 V 70 H 70 V 80 H 60 V 90 H 40 V 80 H 30 V 70 H 20 V 60 H 10 V 30 H 20 V 20 H 30 Z" fill="#000000" />
+                <path d="M 30,20 H 70 V 30 H 80 V 60 H 70 V 50 H 30 V 60 H 20 V 30 H 30 Z" fill="#e41a1a" />
+                <path d="M 40,20 H 60 V 30 H 40 Z M 20,40 H 30 V 50 H 20 Z M 70,40 H 80 V 50 H 70 Z" fill="#ffffff" />
+                <path d="M 30,50 H 70 V 70 H 60 V 80 H 40 V 70 H 30 Z" fill="#fcd8a8" />
+                <path d="M 40,55 H 45 V 65 H 40 Z M 55,55 H 60 V 65 H 55 Z" fill="#000000" />
+                <path d="M 30,70 H 40 V 80 H 30 Z M 60,70 H 70 V 80 H 60 Z" fill="#000000" opacity="0.15" />
+            </svg>
+        `;
+
+        const GOOMBA_SVG = `
+            <svg viewBox="0 0 100 100" class="w-full h-full p-1 drop-shadow-[0_4px_0px_rgba(0,0,0,0.4)]">
+                <path d="M 30,10 H 70 V 20 H 80 V 30 H 90 V 60 H 80 V 70 H 70 V 80 H 80 V 90 H 20 V 80 H 30 V 70 H 20 V 60 H 10 V 30 H 20 V 20 H 30 Z" fill="#000000" />
+                <path d="M 30,20 H 70 V 30 H 80 V 50 H 70 V 60 H 30 V 50 H 20 V 30 H 30 Z" fill="#a85400" />
+                <path d="M 20,50 H 30 V 60 H 20 Z M 70,50 H 80 V 60 H 70 Z" fill="#542a00" />
+                <path d="M 30,60 H 70 V 75 H 30 Z" fill="#fcd8a8" />
+                <path d="M 30,35 H 45 V 45 H 30 Z M 55,35 H 70 V 45 H 55 Z" fill="#ffffff" />
+                <path d="M 35,40 H 40 V 45 H 35 Z M 60,40 H 65 V 45 H 60 Z M 25,30 H 45 V 35 H 25 Z M 55,30 H 75 V 35 H 55 Z" fill="#000000" />
+                <path d="M 40,50 H 60 V 55 H 40 Z M 35,45 H 40 V 50 H 35 Z M 60,45 H 65 V 50 H 60 Z" fill="#000000" />
+                <path d="M 40,45 H 45 V 50 H 40 Z M 55,45 H 60 V 50 H 55 Z" fill="#ffffff" />
+                <path d="M 20,80 H 45 V 90 H 20 Z M 55,80 H 80 V 90 H 55 Z" fill="#000000" />
+            </svg>
+        `;
+
+        const BLOCK_QUESTION_HTML = `
+            <div class="w-full h-full flex flex-col items-center justify-center font-retro text-2xl text-black font-bold relative animate-float select-none">
+                <div class="absolute top-1 left-1 w-2 h-2 bg-white opacity-40"></div>
+                <span>?</span>
+                <div class="absolute top-1 left-1 w-1 h-1 bg-black"></div>
+                <div class="absolute top-1 right-1 w-1 h-1 bg-black"></div>
+                <div class="absolute bottom-1 left-1 w-1 h-1 bg-black"></div>
+                <div class="absolute bottom-1 right-1 w-1 h-1 bg-black"></div>
+            </div>
+        `;
+
+        // ESTADO GLOBAL DEL JUEGO
+        let board = Array(9).fill(null);
+        let isUserTurn = true;
+        let winner = null;
+        let winningCombo = [];
+        let difficulty = 'medium'; // 'easy' | 'medium' | 'hard'
+        let scores = { player: 0, ai: 0, draws: 0 };
+        let isMuted = false;
+        let isAiThinking = false;
+
+        const winningCombinations = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Horizontales
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Verticales
+            [0, 4, 8], [2, 4, 6]             // Diagonales
+        ];
+
+        // SINTETIZADOR DE AUDIO RETRO DE 8 BITS
+        function playRetroSound(type) {
+            if (isMuted) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const now = ctx.currentTime;
+
+                if (type === 'coin') {
+                    // Sonido clásico de Moneda (B5 -> E6)
+                    const osc1 = ctx.createOscillator();
+                    const osc2 = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc1.type = 'square';
+                    osc1.frequency.setValueAtTime(987.77, now);
+                    osc1.connect(gain);
+
+                    osc2.type = 'square';
+                    osc2.frequency.setValueAtTime(1318.51, now + 0.08);
+                    osc2.connect(gain);
+
+                    gain.connect(ctx.destination);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                    osc1.start(now);
+                    osc1.stop(now + 0.08);
+                    osc2.start(now + 0.08);
+                    osc2.stop(now + 0.35);
+
+                } else if (type === 'jump') {
+                    // Sonido de Salto (Rampa de audio ascendente)
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(650, now + 0.18);
+
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+
+                } else if (type === 'stomp') {
+                    // Sonido de Pisada / Goomba
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.linearRampToValueAtTime(30, now + 0.12);
+
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+
+                } else if (type === 'win') {
+                    // Fanfarria de victoria clasica de bandera
+                    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, index) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(freq, now + index * 0.08);
+                        
+                        gain.gain.setValueAtTime(0.06, now + index * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + index * 0.08 + 0.22);
+
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + index * 0.08);
+                        osc.stop(now + index * 0.08 + 0.22);
+                    });
+
+                } else if (type === 'lose') {
+                    // Melodía triste de Game over
+                    const notes = [493.88, 466.16, 440.00, 349.23, 392.00, 261.63];
+                    const durations = [0.12, 0.12, 0.12, 0.18, 0.18, 0.4];
+                    let accumulatedTime = 0;
+
+                    notes.forEach((freq, index) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(freq, now + accumulatedTime);
+
+                        gain.gain.setValueAtTime(0.08, now + accumulatedTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + accumulatedTime + durations[index]);
+
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + accumulatedTime);
+                        osc.stop(now + accumulatedTime + durations[index]);
+
+                        accumulatedTime += durations[index] * 0.85;
+                    });
+                }
+            } catch (e) {
+                console.warn("Audio Context bloqueado o no soportado:", e);
+            }
+        }
+
+        // VERIFICAR GANADOR
+        function checkWinner(currentBoard) {
+            for (let combo of winningCombinations) {
+                const [a, b, c] = combo;
+                if (currentBoard[a] && currentBoard[a] === currentBoard[b] && currentBoard[a] === currentBoard[c]) {
+                    return { winner: currentBoard[a], combo };
+                }
+            }
+            if (currentBoard.every(cell => cell !== null)) {
+                return { winner: 'Draw', combo: [] };
+            }
+            return { winner: null, combo: [] };
+        }
+
+        // CONTROL DE BÚSQUEDA IA
+        function findWinningOrBlockingMove(playerSign) {
+            for (let combo of winningCombinations) {
+                const [a, b, c] = combo;
+                const vals = [board[a], board[b], board[c]];
+                const matches = vals.filter(v => v === playerSign).length;
+                const emptyCount = vals.filter(v => v === null).length;
+
+                if (matches === 2 && emptyCount === 1) {
+                    if (board[a] === null) return a;
+                    if (board[b] === null) return b;
+                    if (board[c] === null) return c;
+                }
+            }
+            return null;
+        }
+
+        // ALGORITMO MINIMAX PARA Bowser (Imposible)
+        function getBestMinimaxMove(tempBoard) {
+            let bestScore = -Infinity;
+            let move = null;
+
+            for (let i = 0; i < 9; i++) {
+                if (tempBoard[i] === null) {
+                    tempBoard[i] = 'O';
+                    let score = minimax(tempBoard, 0, false);
+                    tempBoard[i] = null;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        move = i;
+                    }
+                }
+            }
+            return move;
+        }
+
+        function minimax(tempBoard, depth, isMaximizing) {
+            const result = checkWinner(tempBoard).winner;
+            if (result === 'O') return 10 - depth;
+            if (result === 'X') return depth - 10;
+            if (result === 'Draw') return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = 'O';
+                        let score = minimax(tempBoard, depth + 1, false);
+                        tempBoard[i] = null;
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = 'X';
+                        let score = minimax(tempBoard, depth + 1, true);
+                        tempBoard[i] = null;
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        // TURNO DE LA IA
+        function makeAiMove() {
+            const emptyCells = board.map((val, idx) => (val === null ? idx : null)).filter(val => val !== null);
+            if (emptyCells.length === 0 || winner) return;
+
+            let targetIndex;
+
+            if (difficulty === 'easy') {
+                const randomIndex = Math.floor(Math.random() * emptyCells.length);
+                targetIndex = emptyCells[randomIndex];
+            } else if (difficulty === 'medium') {
+                targetIndex = findWinningOrBlockingMove('O') ?? findWinningOrBlockingMove('X') ?? emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            } else {
+                targetIndex = getBestMinimaxMove(board);
+            }
+
+            board[targetIndex] = 'O';
+            playRetroSound('stomp');
+
+            const result = checkWinner(board);
+            if (result.winner) {
+                handleGameEnd(result.winner, result.combo);
+            } else {
+                isUserTurn = true;
+                isAiThinking = false;
+            }
+            render();
+        }
+
+        // SELECCIÓN DE CASILLA DEL USUARIO
+        function handleCellClick(e) {
+            const index = parseInt(e.currentTarget.getAttribute('data-index'));
+            if (board[index] || winner || !isUserTurn || isAiThinking) return;
+
+            playRetroSound('jump');
+            board[index] = 'X';
+            
+            const result = checkWinner(board);
+            if (result.winner) {
+                handleGameEnd(result.winner, result.combo);
+            } else {
+                isUserTurn = false;
+                isAiThinking = true;
+                setTimeout(makeAiMove, 700); // Demora dramática para "pensar"
+            }
+            render();
+        }
+
+        // FINAL DEL JUEGO
+        function handleGameEnd(gameWinner, combo) {
+            winner = gameWinner;
+            winningCombo = combo;
+            isAiThinking = false;
+
+            if (gameWinner === 'X') {
+                scores.player++;
+                playRetroSound('win');
+                showModal('¡VICTORIA!', MUSHROOM_SVG, '¡Súper Mario ha ganado el castillo! Tu récord ha mejorado.');
+            } else if (gameWinner === 'O') {
+                scores.ai++;
+                playRetroSound('lose');
+                showModal('¡GAME OVER!', GOOMBA_SVG, 'Gemini se ha apoderado de la bandera del Reino Champiñón.');
+            } else {
+                scores.draws++;
+                playRetroSound('stomp');
+                showModal('¡EMPATE!', `<div class="text-white text-2xl font-bold flex items-center justify-center h-full">VS</div>`, '¡Gran resistencia! Mario y Goomba empataron en la colina.');
+            }
+            updateScores();
+        }
+
+        function showModal(title, iconHtml, text) {
+            modalTitle.innerText = title;
+            modalIconContainer.innerHTML = iconHtml;
+            modalText.innerText = text;
+            setTimeout(() => {
+                endModal.classList.remove('hidden');
+            }, 500);
+        }
+
+        function hideModal() {
+            endModal.classList.add('hidden');
+        }
+
+        function updateScores() {
+            scorePlayer.innerText = scores.player;
+            scoreDraws.innerText = scores.draws;
+            scoreAi.innerText = scores.ai;
+        }
+
+        // RENDERIZAR TABLERO Y TEXTOS
+        function render() {
+            cells.forEach((cell, idx) => {
+                const value = board[idx];
+                cell.innerHTML = '';
+                
+                if (value === null) {
+                    cell.innerHTML = BLOCK_QUESTION_HTML;
+                    cell.className = "cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#ffbc30] hover:bg-[#fccf6e] active:scale-95";
+                    cell.disabled = winner !== null || isAiThinking;
+                } else {
+                    cell.className = "cell aspect-square w-full relative border-4 border-black transition-all flex items-center justify-center rounded-none overflow-hidden bg-[#79443b]";
+                    cell.disabled = true;
+
+                    if (value === 'X') {
+                        cell.innerHTML = MUSHROOM_SVG;
+                    } else if (value === 'O') {
+                        cell.innerHTML = GOOMBA_SVG;
+                    }
+
+                    // Destacar celdas ganadoras
+                    if (winningCombo.includes(idx)) {
+                        cell.classList.remove('bg-[#79443b]');
+                        cell.classList.add('bg-[#39ff14]', 'animate-pulse');
+                    }
+                }
+            });
+
+            // Actualizar monitor de estado
+            if (winner) {
+                if (winner === 'Draw') {
+                    statusDisplay.innerHTML = '<span class="text-[#ffc107] animate-pulse">¡EMPATADOS! JUEGA OTRA VEZ</span>';
+                } else if (winner === 'X') {
+                    statusDisplay.innerHTML = '<span class="text-[#39ff14] animate-bounce">🌟 SÚPER VICTORIA DE MARIO!</span>';
+                } else {
+                    statusDisplay.innerHTML = '<span class="text-red-400">GEMINI GANÓ. INTÉNTALO DE NUEVO</span>';
+                }
+            } else if (isAiThinking) {
+                statusDisplay.innerHTML = '<span class="text-[#fcd8a8] flex items-center gap-1.5 justify-center">🍄 GEMINI EVALUANDO PASOS...</span>';
+            } else {
+                statusDisplay.innerHTML = '<span class="text-white">TU TURNO (MARIO CHAMPIGNON)</span>';
+            }
+        }
+
+        // REINICIAR RONDAS
+        function resetGame(fullReset = false) {
+            playRetroSound('coin');
+            board = Array(9).fill(null);
+            winner = null;
+            winningCombo = [];
+            isUserTurn = true;
+            isAiThinking = false;
+            
+            if (fullReset) {
+                scores = { player: 0, ai: 0, draws: 0 };
+                updateScores();
+            }
+            hideModal();
+            render();
+        }
+
+        // ASOCIAR MANEJADORES DE EVENTOS
+        cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+        
+        btnReset.addEventListener('click', () => resetGame(false));
+        btnResetScore.addEventListener('click', () => resetGame(true));
+        btnModalClose.addEventListener('click', () => resetGame(false));
+
+        // Eventos de Mute
+        btnMute.addEventListener('click', () => {
+            isMuted = !isMuted;
+            if (isMuted) {
+                muteIcon.className = "ph ph-speaker-slash text-lg";
+                btnMute.classList.replace('bg-[#e41a1a]', 'bg-gray-700');
+            } else {
+                muteIcon.className = "ph ph-speaker-high text-lg";
+                btnMute.classList.replace('bg-gray-700', 'bg-[#e41a1a]');
+                playRetroSound('coin');
+            }
+        });
+
+        // Eventos de Cambio de Dificultad
+        function setDifficulty(level, btnClicked) {
+            difficulty = level;
+            playRetroSound('coin');
+            
+            [diffEasy, diffMedium, diffHard].forEach(btn => {
+                btn.className = "px-2 py-1 transition-all text-[#fcd8a8]";
+            });
+
+            if (level === 'easy') {
+                btnClicked.className = "px-2 py-1 transition-all bg-[#ffc107] text-black font-bold";
+            } else if (level === 'medium') {
+                btnClicked.className = "px-2 py-1 transition-all bg-[#fc9838] text-black font-bold";
+            } else {
+                btnClicked.className = "px-2 py-1 transition-all bg-[#e41a1a] text-white font-bold animate-pulse";
+            }
+        }
+
+        diffEasy.addEventListener('click', () => setDifficulty('easy', diffEasy));
+        diffMedium.addEventListener('click', () => setDifficulty('medium', diffMedium));
+        diffHard.addEventListener('click', () => setDifficulty('hard', diffHard));
+
+        // Inicializar por primera vez
+        window.onload = function() {
+            render();
+        };
+    </script>
+</body>
+</html>
